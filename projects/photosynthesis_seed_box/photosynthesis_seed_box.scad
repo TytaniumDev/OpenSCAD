@@ -88,6 +88,11 @@ part = "print_layout"; // [print_layout, assembled, box, lid]
 assembled_lid_open = 0; // [0:1:40]
 
 
+// Everything below this header is hidden from the Customizer. Without it,
+// any internal value set to a plain number (not an expression) would show
+// up as an adjustable parameter with no range.
+/* [Hidden] */
+
 // =========================================================================
 // INTERNAL DERIVED CALCULATIONS
 // =========================================================================

@@ -63,6 +63,11 @@ part = "print_layout"; // [print_layout, cross_section]
 $fn = 180; // [30:10:360]
 
 
+// Everything below this header is hidden from the Customizer. Without it,
+// any internal value set to a plain number (not an expression) would show
+// up as an adjustable parameter with no range.
+/* [Hidden] */
+
 // =========================================================================
 // INTERNAL CALCULATIONS
 // =========================================================================
