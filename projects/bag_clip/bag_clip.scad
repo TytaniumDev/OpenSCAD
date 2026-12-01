@@ -53,6 +53,11 @@ $fn = 60; // [20:10:120]
 part = "print_layout"; // [print_layout, assembled, shell_only, rod_only]
 
 
+// Everything below this header is hidden from the Customizer. Without it,
+// any internal value set to a plain number (not an expression) would show
+// up as an adjustable parameter with no range.
+/* [Hidden] */
+
 // =========================================================================
 // INTERNAL DERIVED CALCULATIONS
 // =========================================================================

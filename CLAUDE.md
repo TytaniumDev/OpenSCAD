@@ -16,7 +16,7 @@ Follow the layout of `projects/bag_clip/bag_clip.scad`:
 1. Header comment: what the model is and how it prints.
 2. Customizer parameters, grouped with `/* [Section] */` headers. Each has a comment and a range hint like `// [min:step:max]`. Units are millimetres.
 3. A `part` parameter selecting what to render (`print_layout`, `assembled`, and one option per part). Default to `print_layout` so exporting gives a print-ready STL.
-4. Derived values in an "internal calculations" section, followed by `assert()`s that catch impossible parameter combinations.
+4. A `/* [Hidden] */` header (so the Customizer and tools like OpenParts don't treat internal constants as parameters), then derived values in an "internal calculations" section, followed by `assert()`s that catch impossible parameter combinations.
 5. Main entry point (the `if (part == ...)` block).
 6. Component modules: small, single-purpose, named for what they make (`outer_shell()`, `inner_rod()`).
 
