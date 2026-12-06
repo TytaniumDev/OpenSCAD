@@ -3,32 +3,34 @@
 // =========================================================================
 // A wall-mounted, rounded rectangular box that holds a roll of trash bags
 // lying on its side. Flip open the hinged lid to drop a roll in and feed
-// the first bag out through the opening along the top of the front wall,
-// under the lid. Pull bags straight out the front and tear them off.
+// the first bag out through the slot halfway down the front. Pull bags
+// straight out the front and tear them off.
 //
 // The lid has a snap-in hinge: a short pin on each end of its back edge
 // snaps down into a slot in an "ear" on top of each end wall. No extra
-// parts, and the lid pulls off again for cleaning. It opens until it
-// opens just past upright (about 96 degrees) and rests against the wall.
+// parts, and the lid pulls off again for cleaning. It opens just past
+// upright (about 96 degrees) and rests against the wall.
 //
-// Why the opening is at the top of the front wall: the box prints upright
-// (open top up), and a slot lower down would need a bridge as long as the
-// box (over 220 mm) for its top edge. Cut down from the rim instead, it
-// prints cleanly, and the lid closes it off from above. The lid's lip
-// hangs inside the opening, so the bag passes under the lip and out.
+// The slot is in a separate front panel. The box prints upright (open top
+// up), so a slot in its own front wall would need a bridge as long as the
+// box (over 220 mm) for its top edge. Instead the box's front wall has a
+// big opening, and the panel, printed flat with the slot in it, slides
+// down into place behind the front wall. Ribs behind its ends keep it
+// there, and the lid's front lip holds its top edge when the lid is shut.
 //
 // It hangs on the same snap wall plate as the round trash bag holder (see
 // lib/snap_wall_plate.scad): screw the plate to the wall, then slide the
 // box down onto it until it clicks.
 //
-// Three parts, all printed without supports:
+// Four parts, all printed without supports:
 // - box: upright, floor on the bed
+// - front panel: flat, front face on the bed
 // - lid: upside down (top on the bed, lip and pins pointing up/out)
 // - wall plate: lying on its back
 //
 // Every edge is rounded. The walls are one rounded 2D cross-section swept
-// around the box (rounded_rect_sweep() in lib/shapes.scad), and the
-// front opening's edges are rounded with a chain of spheres
+// around the box (rounded_rect_sweep() in lib/shapes.scad), and the edges
+// of the front opening and the slot are rounded with a chain of spheres
 // (sphere_chain()).
 // =========================================================================
 
@@ -63,26 +65,43 @@ edge_radius = 0.8; // [0.4:0.1:2]
 // Radius of the fillet where the floor meets the walls, inside (mm)
 floor_fillet_radius = 2; // [0.5:0.5:6]
 
-/* [Front Opening] */
-// Height of the clear opening the bags come out of, between the front
-// wall and the bottom of the lid's lip (mm)
+/* [Front Panel and Slot] */
+// Height of the slot the bags come out of (mm)
 slot_height = 10; // [4:1:40]
 
-// How much wider the opening is than roll_height (mm)
+// How much wider the slot is than roll_height (mm)
 slot_extra_length = 4; // [0:1:20]
 
-// Radius of the opening's rounded corners (mm)
+// Height of the slot's centre, as a fraction of the box's height
+// (0.5 = halfway down the front)
+slot_position = 0.5; // [0.2:0.05:0.8]
+
+// Radius of the rounded corners of the slot and the front opening (mm)
 slot_corner_radius = 3; // [2:0.5:10]
+
+// Thickness of the front panel (mm)
+panel_thickness = 2.4; // [1.6:0.1:4]
+
+// Gap around the front panel where it slides in (mm). Raise it if the
+// panel is hard to slide in.
+panel_clearance = 0.3; // [0.1:0.05:0.8]
+
+// How far each end of the panel tucks in behind the front wall (mm)
+panel_overlap = 5; // [3:0.5:10]
+
+// Height of the strip of front wall below the opening, which keeps the
+// bottom of the panel in place (mm)
+front_lip_height = 8; // [3:1:30]
 
 /* [Lid] */
 // Thickness of the lid (mm). The hinge pins are this thick too.
 lid_thickness = 3; // [2.5:0.5:6]
 
-// How far the lid's front lip reaches down inside the front wall (mm).
-// Bags pass under it on their way out.
+// How far the lid's front lip reaches down behind the front panel (mm).
+// It holds the top of the panel in place when the lid is shut.
 lid_lip_height = 6; // [2:1:20]
 
-// Gap between the lid's lip and the inside of the front wall (mm)
+// Gap between the lid's lip and the front panel (mm)
 lid_clearance = 0.3; // [0.1:0.05:1]
 
 /* [Hinge] */
@@ -159,9 +178,9 @@ snap_bump_height = 8; // [4:1:30]
 // - "assembled": the box with its lid closed, on its wall plate, with a
 //   see-through roll (the roll shows in preview only)
 // - "open": the same with the lid swung open by open_angle
-// - "box", "lid", "wall_plate": one part, as printed
+// - "box", "front_panel", "lid", "wall_plate": one part, as printed
 // - "cross_section": the assembled box cut in half across its length
-part = "print_layout"; // [print_layout, assembled, open, box, lid, wall_plate, cross_section]
+part = "print_layout"; // [print_layout, assembled, open, box, front_panel, lid, wall_plate, cross_section]
 
 // Rendering resolution (number of fragments for circles)
 $fn = 64; // [24:8:180]
@@ -184,15 +203,18 @@ eps = 0.1;
 
 t = wall_thickness;
 
-// Front opening: its width between the straight sides.
+// The bag slot (in the front panel), and the opening in the box's front
+// wall that shows it: a little wider than the slot.
 slot_length = roll_height + slot_extra_length;
+opening_half = slot_length / 2 + 1;
+// The panel tucks behind the front wall by panel_overlap at each end.
+panel_half = opening_half + panel_overlap;
 
-// Inside and outside sizes. The front opening, with its rounded top
-// corners, has to fit on the flat part of the front wall, between the
-// box's rounded corners; if that needs more room than the roll does,
-// the box gets longer.
+// Inside and outside sizes. The panel's ends sit just past the start of
+// the box's rounded front corners; if that needs more room than the roll
+// does, the box gets longer.
 inner_size = [max(roll_height + roll_clearance,
-                  slot_length + 2 * (corner_radius + slot_corner_radius)),
+                  2 * (panel_half + corner_radius - 1 + panel_clearance - wall_thickness)),
               roll_diameter + roll_clearance];
 inner_height = roll_diameter + roll_clearance;
 outer_size = inner_size + [2 * t, 2 * t];
@@ -202,12 +224,29 @@ inner_corner_radius = corner_radius - t;
 // The rim is a half-round, so its centre is half a wall below the top.
 rim_center_z = box_height - t / 2;
 
-// The opening is cut down from the rim. Its edges are rounded by beads
-// along the middle of the front wall: this is that plane, and the height
-// of the bead along the opening's bottom edge. The clear opening runs
-// from the top of that edge up to the bottom of the lid's lip.
+// The front wall's opening is cut down from the rim. Its edges are
+// rounded by beads along the middle of the front wall: this is that
+// plane, and the height of the bead along the opening's bottom edge.
 front_mid_y = -outer_size.y / 2 + t / 2;
-slot_bottom_z = box_height - lid_lip_height - slot_height - t / 2;
+opening_bottom_z = t + front_lip_height - t / 2;
+
+// Front panel, just behind the front wall (y from panel_front_y to
+// panel_back_y), standing on the floor and reaching up to the rim.
+panel_front_y = -outer_size.y / 2 + t + panel_clearance;
+panel_back_y = panel_front_y + panel_thickness;
+panel_mid_y = (panel_front_y + panel_back_y) / 2;
+// Every edge of the panel is a full round (half its thickness). Its
+// bottom sits just high enough that the round bottom front edge clears
+// the floor fillet by panel_clearance.
+panel_edge_radius = panel_thickness / 2 - 0.01;
+panel_bottom_z = t + max(panel_clearance, floor_fillet_radius - panel_edge_radius);
+panel_top_z = box_height - panel_clearance;
+// The bag slot's centre height.
+slot_center_z = box_height * slot_position;
+// Ribs behind each end of the panel keep it from falling inwards.
+rib_thickness = 2;
+// The panel's slot edges are rounded with beads, like the wall's.
+panel_bead_diameter = panel_thickness / cos(180 / max(12, round($fn / 4)));
 
 // The slot edge beads are tiny (one wall thick), so they use fewer
 // fragments than $fn: it keeps the render fast with no visible change.
@@ -216,8 +255,10 @@ bead_fn = max(12, round($fn / 4));
 // them up so their flat faces reach the wall's surfaces.
 bead_diameter = t / cos(180 / bead_fn);
 
-// Lid: its front lip sits inside the front wall, lid_clearance away.
+// Lid: its front lip sits just behind the front panel, between the ribs.
 lid_lip_thickness = t;
+lid_lip_y = panel_back_y + lid_clearance;
+lid_lip_half = opening_half - lid_clearance - 0.5;
 
 // Hinge axis (along X), in the middle of each ear and of the lid's
 // thickness. The lid's back edge is a full round about this axis, so it
@@ -263,9 +304,15 @@ assert(hinge_ear_length >= hinge_hole_diameter + 6, "hinge_ear_length is too sho
 assert(edge_radius <= t / 2, "edge_radius must be at most half of wall_thickness");
 assert(corner_radius >= t + floor_fillet_radius + 1,
        "corner_radius is too small for wall_thickness and floor_fillet_radius");
-assert(slot_corner_radius >= t, "slot_corner_radius must be at least wall_thickness");
-assert(slot_bottom_z - slot_corner_radius > t + floor_fillet_radius + t,
-       "The front opening is too tall for the box: lower slot_height or lid_lip_height");
+assert(slot_corner_radius >= max(t, panel_thickness),
+       "slot_corner_radius must be at least wall_thickness and panel_thickness");
+assert(slot_corner_radius <= slot_height / 2, "slot_corner_radius is too big for slot_height");
+assert(panel_overlap >= slot_corner_radius + 1,
+       "panel_overlap must be bigger than slot_corner_radius, so the opening's corners fit");
+assert(slot_center_z - slot_height / 2 > t + front_lip_height + slot_corner_radius,
+       "The slot is below the bottom of the front opening: raise slot_position or lower front_lip_height");
+assert(slot_center_z + slot_height / 2 < box_height - lid_lip_height - slot_corner_radius,
+       "The slot is too high: it would be behind the lid's lip. Lower slot_position");
 assert(mount_standoff >= groove_depth + 0.5,
        "mount_standoff is too small for the plate's groove: raise it or lower plate_thickness");
 assert(plate_width + 2 * slide_clearance <= mount_width - 4 * mount_edge_radius,
@@ -287,8 +334,10 @@ assert(snap_bump_height + snap_bump < snap_prong_length - snap_slot_width,
 
 if (part == "print_layout") {
     box();
-    // Lid upside down in front of the box.
+    // Lid upside down in front of the box, and the front panel in front
+    // of that.
     translate([0, -(outer_size.y + 10), 0]) lid_for_print();
+    translate([0, -(1.5 * outer_size.y + 20), 0]) panel_for_print();
     // Plate on its back, behind the box, running along X.
     translate([0, mount_back_y + 10 + plate_width / 2, 0]) plate_for_print();
 } else if (part == "assembled") {
@@ -299,10 +348,13 @@ if (part == "print_layout") {
         cylinder(h = roll_height, d = roll_diameter);
 } else if (part == "open") {
     box();
+    front_panel();
     on_box_back() wall_plate();
     swing_open(open_angle) translate([0, 0, box_height]) lid();
 } else if (part == "box") {
     box();
+} else if (part == "front_panel") {
+    panel_for_print();
 } else if (part == "lid") {
     lid_for_print();
 } else if (part == "wall_plate") {
@@ -323,6 +375,7 @@ if (part == "print_layout") {
 // The box with its lid on, hanging on its wall plate.
 module assembled() {
     box();
+    front_panel();
     translate([0, 0, box_height]) lid();
     on_box_back() wall_plate();
 }
@@ -342,6 +395,7 @@ module box() {
             box_floor();
             mount_rail();
             for (side = [-1, 1]) hinge_ear(side);
+            for (side = [-1, 1]) panel_rib(side);
         }
         front_opening_cutter();
         for (side = [-1, 1]) hinge_slot(side);
@@ -384,7 +438,8 @@ module rounded_rect(size, r) {
     offset(r = r) square(size - [2 * r, 2 * r], center = true);
 }
 
-// Cuts the opening down from the rim of the front wall, along the
+// Cuts the big opening down from the rim of the front wall (the front
+// panel fills it), along the
 // middle of the wall's thickness so the beads can round it over.
 // rotate([90, 0, 0]) stands the 2D shape up in the front wall's plane
 // (x across, y becomes height) and extrudes it through the wall.
@@ -393,8 +448,8 @@ module front_opening_cutter() {
         linear_extrude(t + 2 * eps)
             polygon(concat(
                 [for (p = front_opening_path()) [p.x, p.z]],
-                [[slot_length / 2 + slot_corner_radius, box_height + 1],
-                 [-(slot_length / 2 + slot_corner_radius), box_height + 1]]));
+                [[opening_half + slot_corner_radius, box_height + 1],
+                 [-(opening_half + slot_corner_radius), box_height + 1]]));
 }
 
 // Rounds the opening's edges with a bead of spheres along its outline.
@@ -408,17 +463,84 @@ module front_opening_beads() {
 // other side to the rim. It meets the rim's half-round level and level.
 function front_opening_path() =
     let(steps = max(4, ceil($fn / 8)),
-        half = slot_length / 2,
+        half = opening_half,
         r = slot_corner_radius,
         right = concat(
             // Bottom corner: from the bottom edge, curving up the side.
             [for (i = [0 : steps]) let(a = -90 + 90 * i / steps)
-                [half - r + r * cos(a), slot_bottom_z + r + r * sin(a)]],
+                [half - r + r * cos(a), opening_bottom_z + r + r * sin(a)]],
             // Top corner: from the side, curving out to meet the rim.
             [for (i = [0 : steps]) let(a = 180 - 90 * i / steps)
                 [half + r + r * cos(a), rim_center_z - r + r * sin(a)]]),
         left = [for (i = [len(right) - 1 : -1 : 0]) [-right[i].x, right[i].y]])
     [for (p = concat(left, right)) [p.x, front_mid_y, p.y]];
+
+// A rib on the floor behind one end of the front panel (side = -1 or
+// +1), running from the end wall to the edge of the opening (clear of
+// the lid's lip).
+module panel_rib(side) {
+    y0 = panel_back_y + panel_clearance;
+    mirror([side < 0 ? 1 : 0, 0, 0])
+        rounded_box([opening_half, y0, 0],
+                    [outer_size.x / 2 - t + 0.5, y0 + rib_thickness, box_height - t],
+                    edge_radius);
+}
+
+// The front panel with the bag slot, as it sits in the box.
+module front_panel() {
+    difference() {
+        panel_blank();
+        // The slot, cut along the middle of the panel so the beads can
+        // round it over. rotate([90, 0, 0]) stands the 2D shape up in the
+        // panel's plane and extrudes it through the panel.
+        translate([0, panel_back_y + eps, 0]) rotate([90, 0, 0])
+            linear_extrude(panel_thickness + 2 * eps)
+                polygon([for (p = panel_slot_path()) [p.x, p.z]]);
+    }
+    // Round the slot's edges, trimmed to the panel's faces.
+    intersection() {
+        sphere_chain(panel_slot_path(), panel_bead_diameter, $fn = bead_fn);
+        translate([-panel_half, panel_front_y, panel_bottom_z])
+            cube([2 * panel_half, panel_thickness, panel_top_z - panel_bottom_z]);
+    }
+}
+
+// The plain panel: a flat slab with every edge rounded. Its side
+// profile is a rectangle rounded with the offset() trick, extruded across
+// the box; the intersection() with a rounded box rounds off its ends.
+module panel_blank() {
+    intersection() {
+        // rotate([90, 0, 90]) stands the side profile (y, z) up and
+        // extrudes it along +X.
+        translate([-panel_half, 0, 0]) rotate([90, 0, 90])
+            linear_extrude(2 * panel_half)
+                offset(r = panel_edge_radius) offset(delta = -panel_edge_radius)
+                    translate([panel_front_y, panel_bottom_z])
+                        square([panel_thickness, panel_top_z - panel_bottom_z]);
+        rounded_box([-panel_half, panel_front_y - 1, panel_bottom_z - 1],
+                    [panel_half, panel_back_y + 1, panel_top_z + 1], panel_edge_radius);
+    }
+}
+
+// The slot's outline as 3D points in the middle of the panel: a rounded
+// rectangle, ending where it starts so the bead is a closed loop.
+function panel_slot_path() =
+    let(steps = max(4, ceil($fn / 8)),
+        r = slot_corner_radius,
+        hx = slot_length / 2 - r,
+        hz = slot_height / 2 - r,
+        corners = [[hx, hz, 0], [-hx, hz, 90], [-hx, -hz, 180], [hx, -hz, 270]],
+        loop = [for (c = corners, i = [0 : steps])
+                    let(a = c[2] + 90 * i / steps)
+                    [c[0] + r * cos(a), panel_mid_y, slot_center_z + c[1] + r * sin(a)]])
+    concat(loop, [loop[0]]);
+
+// The panel lying flat for printing: front face on the bed.
+module panel_for_print() {
+    // rotate([90, 0, 0]) turns -Y (the front face) to face down; the
+    // panel then runs from y = -panel_top_z to y = -panel_bottom_z.
+    translate([0, 0, -panel_front_y]) rotate([90, 0, 0]) front_panel();
+}
 
 // One hinge ear, on top of the end wall at the back (side = -1 or +1).
 // Its inner face is thicker than the wall below it, so it widens out
@@ -515,13 +637,11 @@ module lid_pin(side) {
                         square([hinge_pin_diameter / 2, length + lid_thickness / 2]);
 }
 
-// The lip that hangs down inside the front wall. It locates the lid and
-// keeps bags feeding under it, out through the front opening.
+// The lip that hangs down just behind the front panel, holding its top
+// edge in place when the lid is shut.
 module lid_front_lip() {
-    lip_length = slot_length + 2 * slot_corner_radius;
-    y0 = -outer_size.y / 2 + t + lid_clearance;
-    rounded_box([-lip_length / 2, y0, -lid_lip_height],
-                [lip_length / 2, y0 + lid_lip_thickness, lid_thickness / 2],
+    rounded_box([-lid_lip_half, lid_lip_y, -lid_lip_height],
+                [lid_lip_half, lid_lip_y + lid_lip_thickness, lid_thickness / 2],
                 lid_lip_thickness / 2 - 0.01);
 }
 
