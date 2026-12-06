@@ -20,6 +20,9 @@
 // slot edges are "beads" of spheres hulled along the slot outline.
 // =========================================================================
 
+use <../../lib/shapes.scad>
+use <../../lib/snap_wall_plate.scad>
+
 /* [Roll Size] */
 // Diameter of your trash bag roll (mm)
 roll_diameter = 70; // [30:1:150]
@@ -171,10 +174,9 @@ countersink_depth = (screw_head_diameter - screw_hole_diameter) / 2;
 
 is_snap = mount_type == "snap_plate";
 
-// Snap plate. It is a dovetail: plate_width at the front, narrower where
-// it sits on the wall. Local coordinates: x across, y out from the wall,
-// z up along its length.
-plate_base_width = plate_width - 2 * plate_thickness * tan(dovetail_angle);
+// Snap plate (lib/snap_wall_plate.scad). It is a dovetail: plate_width
+// at the front, narrower where it sits on the wall.
+plate_base_width = snap_plate_base_width(plate_width, plate_thickness, dovetail_angle);
 // The holder's groove: the plate's shape plus slide_clearance all round.
 groove_depth = plate_thickness + slide_clearance;
 // Solid material left above the groove, which the plate's top rests on.
@@ -184,13 +186,7 @@ groove_top_z = mount_top_z - groove_stop;
 // it's seated the plate's bottom lines up with the holder's bottom.
 plate_length = groove_top_z - slide_clearance;
 // The slot between the prongs must let both bumps squeeze inwards.
-snap_slot_width = 2 * snap_bump + 1;
-// The dovetail's corners get a smaller rounding than the rest of the
-// rail, so most of each sloped side stays straight and keeps its grip.
-dovetail_edge_radius = min(mount_edge_radius, plate_thickness / 8);
-// Each bump sits halfway up a dovetail side.
-bump_x = (plate_base_width + plate_width) / 4;
-bump_y = plate_thickness / 2;
+snap_slot_width = snap_plate_slot_width(snap_bump);
 // Plate screws go in the solid part above the prongs.
 plate_screw_zs = [snap_prong_length + screw_inset, plate_length - screw_inset];
 
@@ -283,7 +279,6 @@ module holder() {
         slot_cutter();
         if (is_screws)
             for (z = screw_zs) screw_hole(z);
-        if (is_snap) snap_notches();
     }
     // Added after the slot is cut, so they round over its raw edges.
     slot_edge_beads();
@@ -334,31 +329,25 @@ module wall_profile() {
     }
 }
 
-// Flat-backed rail on the back of the tube, for mounting to a wall. Its
-// front half is buried in the wall; the part that would poke into the
-// tube is trimmed off so the inside stays round. For the snap plate it
-// has a dovetail groove up the back, open at the bottom.
+// Flat-backed rail on the back of the tube, for mounting to a wall (see
+// lib/snap_wall_plate.scad). Its front is buried in the wall; the part
+// that would poke into the tube is trimmed off so the inside stays round.
+// For the snap plate it has a dovetail groove up the back.
 module mount_rail() {
     difference() {
-        intersection() {
-            // Rounds the edges at the top and bottom ends.
-            rounded_box(
-                [-mount_width / 2, rail_front_y(), 0],
-                [mount_width / 2, mount_back_y, mount_top_z],
-                mount_edge_radius);
-            // Cut the rail to its 2D profile, with the groove if needed.
-            if (is_snap) {
-                // The two pieces overlap by eps inside the solid part, so
-                // the groove ends exactly at groove_top_z.
-                translate([0, 0, -eps])
-                    linear_extrude(groove_top_z + 2 * eps) rail_profile(grooved = true);
-                translate([0, 0, groove_top_z])
-                    linear_extrude(mount_top_z - groove_top_z + eps) rail_profile(grooved = false);
-            } else {
-                translate([0, 0, -eps])
-                    linear_extrude(mount_top_z + 2 * eps) rail_profile(grooved = false);
-            }
-        }
+        on_holder_back()
+            snap_rail(
+                rail_width = mount_width,
+                rail_depth = mount_back_y - rail_front_y(),
+                rail_height = mount_top_z,
+                groove_top = is_snap ? groove_top_z : 0,
+                width = plate_width,
+                thickness = plate_thickness,
+                dovetail_angle = dovetail_angle,
+                clearance = slide_clearance,
+                bump = snap_bump,
+                bump_height = snap_bump_height,
+                edge_radius = mount_edge_radius);
         translate([0, 0, -eps]) cylinder(h = total_height + 2 * eps, r = inner_radius);
     }
 }
@@ -368,115 +357,27 @@ module mount_rail() {
 function rail_front_y() =
     sqrt(pow(inner_radius, 2) - pow(mount_width / 2, 2)) - mount_edge_radius;
 
-// 2D outline of the rail seen from above (x across, y front to back),
-// with every corner rounded:
-// - offset(r = +R) after offset(delta = -R) rounds outside corners
-//   (shrink with sharp corners, then grow back with round ones).
-// - offset(r = -R) after offset(delta = +R) fillets inside corners.
-module rail_profile(grooved) {
-    // Round the lips at the groove's mouth.
-    offset(r = dovetail_edge_radius) offset(delta = -dovetail_edge_radius)
-        difference() {
-            offset(r = mount_edge_radius) offset(delta = -mount_edge_radius)
-                translate([-mount_width / 2, rail_front_y() - 1])
-                    square([mount_width, mount_back_y - rail_front_y() + 1]);
-            // Rounding the groove's own corners leaves a fillet in the rail.
-            if (grooved) on_holder_back()
-                offset(r = dovetail_edge_radius) offset(delta = -dovetail_edge_radius)
-                    groove_profile();
-        }
-}
-
 // Moves wall-plate coordinates (y out from the wall) onto the holder:
 // the wall is at the rail's back face and "out from the wall" is -Y.
 module on_holder_back() {
     translate([0, mount_back_y, 0]) rotate([0, 0, 180]) children();
 }
 
-// 2D dovetail shape of the snap plate (plate coordinates), corners rounded.
-module plate_profile() {
-    offset(r = dovetail_edge_radius) offset(delta = -dovetail_edge_radius)
-        polygon([
-            [-plate_base_width / 2, 0],
-            [plate_base_width / 2, 0],
-            [plate_width / 2, plate_thickness],
-            [-plate_width / 2, plate_thickness],
-        ]);
-}
-
-// 2D shape of the groove (plate coordinates): the plate's dovetail grown
-// by slide_clearance, and carried a little past the wall so it cuts
-// cleanly through the rail's back face.
-module groove_profile() {
-    function side_x(y) = plate_base_width / 2 + slide_clearance + y * tan(dovetail_angle);
-    polygon([
-        [-side_x(-1), -1],
-        [side_x(-1), -1],
-        [side_x(groove_depth), groove_depth],
-        [-side_x(groove_depth), groove_depth],
-    ]);
-}
-
-// Notches in the groove sides that the plate's bumps click into when the
-// holder is fully down. A little bigger than the bumps, by the clearance.
-module snap_notches() {
-    on_holder_back()
-        for (side = [-1, 1])
-            translate([side * bump_x, bump_y, snap_bump_height])
-                sphere(r = snap_bump + slide_clearance);
-}
-
-// The snap wall plate, standing as it goes on the wall (plate
-// coordinates: back on the wall at y = 0, bottom at z = 0).
+// The snap wall plate with this model's settings, standing as it goes on
+// the wall (plate coordinates).
 module wall_plate() {
-    difference() {
-        intersection() {
-            linear_extrude(plate_length) plate_profile();
-            // Rounds the edges at the top and bottom ends.
-            rounded_box([-plate_width / 2, 0, 0],
-                        [plate_width / 2, plate_thickness, plate_length],
-                        dovetail_edge_radius);
-        }
-        snap_prong_slot();
-        for (z = plate_screw_zs) plate_screw_hole(z);
-    }
-    // Bumps on the dovetail sides, near the bottom of the prongs.
-    for (side = [-1, 1])
-        translate([side * bump_x, bump_y, snap_bump_height]) sphere(r = snap_bump);
-}
-
-// Splits the bottom of the plate into two prongs that flex towards each
-// other while the holder slides on, then spring back to click the bumps
-// into the notches. The slot has a round top so it doesn't crack there.
-module snap_prong_slot() {
-    slot_top_z = snap_prong_length - snap_slot_width / 2;
-    translate([-snap_slot_width / 2, -eps, -eps])
-        cube([snap_slot_width, plate_thickness + 2 * eps, slot_top_z + eps]);
-    // rotate([-90, 0, 0]) points the cylinder along +Y, through the plate.
-    translate([0, -eps, slot_top_z]) rotate([-90, 0, 0])
-        cylinder(h = plate_thickness + 2 * eps, d = snap_slot_width);
-}
-
-// Screw hole through the plate at height z, countersunk on the front
-// face so the screw head sits flush and the holder slides over it.
-module plate_screw_hole(z) {
-    translate([0, 0, z]) rotate([-90, 0, 0]) {
-        translate([0, 0, -eps])
-            cylinder(h = plate_thickness + 2 * eps, d = screw_hole_diameter);
-        translate([0, 0, plate_thickness + eps - screw_head_diameter / 2])
-            cylinder(h = screw_head_diameter / 2, d1 = 0, d2 = screw_head_diameter);
-    }
-}
-
-// A box between two corners with all edges rounded to radius r. The hull
-// of eight spheres placed r in from each corner. The bottom stays flat
-// on the bed apart from the small rounded edges.
-module rounded_box(min_corner, max_corner, r) {
-    hull()
-        for (x = [min_corner.x + r, max_corner.x - r],
-             y = [min_corner.y + r, max_corner.y - r],
-             z = [min_corner.z + r, max_corner.z - r])
-            translate([x, y, z]) sphere(r = r);
+    snap_plate(
+        length = plate_length,
+        width = plate_width,
+        thickness = plate_thickness,
+        dovetail_angle = dovetail_angle,
+        bump = snap_bump,
+        bump_height = snap_bump_height,
+        prong_length = snap_prong_length,
+        screw_zs = plate_screw_zs,
+        screw_hole_diameter = screw_hole_diameter,
+        screw_head_diameter = screw_head_diameter,
+        edge_radius = mount_edge_radius);
 }
 
 // Screw hole through the back at height z, countersunk from inside the
@@ -517,12 +418,8 @@ module radial_bar(u, z) {
 // wall, on both sides of the slot.
 module slot_edge_beads() {
     path = slot_edge_path();
-    for (side = [-1, 1], i = [0 : len(path) - 2])
-        hull() {
-            for (p = [path[i], path[i + 1]])
-                translate(wall_point(side * p.x, p.y))
-                    sphere(d = bead_diameter, $fn = bead_fn);
-        }
+    for (side = [-1, 1])
+        sphere_chain([for (p = path) wall_point(side * p.x, p.y)], bead_diameter, $fn = bead_fn);
 }
 
 // Angle (degrees) around the tube for arc length u from the slot centre.
