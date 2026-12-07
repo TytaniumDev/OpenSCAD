@@ -10,7 +10,7 @@ A collection of my parametric 3D models, written in [OpenSCAD](https://openscad.
 | [Cat feeder funnel](projects/cat_feeder_funnel/) | Wide, anti-jam funnel that sits in the top of a PetLibro automatic feeder. Prints without supports. |
 | [Mosaic stand](projects/mosaic_stand/) | Desk stand that shows a square framed mosaic on its corner as a diamond, leaning back for stability. Prints without supports. |
 | [Photosynthesis seed box](projects/photosynthesis_seed_box/) | Tiny box with a sliding, click-shut lid and an embossed seed for the Photosynthesis seed tokens. Prints without supports. |
-| [Trash bag box](projects/trash_bag_box/) | Horizontal, wall-mounted box for a roll of trash bags, with a snap-in hinged lid and a slide-in front panel. Bags pull out a slot halfway down the front. Hangs on the same snap wall plate. Prints without supports. |
+| [Trash bag box](projects/trash_bag_box/) | Horizontal, wall-mounted box for a roll of trash bags, with a snap-in hinged lid and a slide-in front panel with a two-colour label. Bags pull out a slot halfway down the front. Debossed cat heads on the ends. Hangs on the same snap wall plate. Prints without supports. |
 | [Trash bag holder](projects/trash_bag_holder/) | Wall-mounted tube for a roll of trash bags, sized from the roll's diameter and height, that snaps onto a screw-on wall plate. Prints without supports. |
 
 ## Layout

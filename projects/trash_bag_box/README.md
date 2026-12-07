@@ -11,6 +11,8 @@ A wall-mounted, rounded rectangular box for a roll of trash bags lying on its si
 * **Slide-in front panel with the slot.** The box prints upright, so a slot halfway down its own front wall would need a 220 mm+ bridge for its top edge. Instead the slot is in a separate front panel that prints flat. The box's front wall has a big opening, and the panel slides down into it from the top, behind the front wall. Ribs behind its ends stop it falling inwards, and the lid's front lip holds its top edge when the lid is shut, so pulling a bag can't lift the lid.
 * **Snap-in hinged lid.** A short pin on each end of the lid's back edge snaps down into a slot in an "ear" on each end wall. There are no extra parts, and the lid pulls off again for cleaning. On the wall it opens just past upright (about 96°) and rests against the wall. The lid's back edge is a full round about the hinge axis, so it swings without hitting anything (checked at several angles).
 * **Snap-on wall plate.** Screw the plate to the wall, line the groove on the box's back up with the top of the plate, and slide the box down until it clicks. It's the shared `lib/snap_wall_plate.scad`.
+* **Two-colour label.** "Litter Robot Bags" is inlaid flush into the front of the panel, 0.6 mm deep, above the slot. The letters are a separate part (`part = "front_panel_label"`) in exactly the same place as the panel, so a slicer can print them in a second colour. Since the panel prints face down, the colour change only happens in its first three layers.
+* **Cat heads.** A cat's head is pressed 0.8 mm into each end wall, as a plain silhouette with its edges rounded over.
 * **Rounded edges everywhere.** The walls are one rounded 2D cross-section swept around the box with `rounded_rect_sweep()` (`lib/shapes.scad`), and the opening's edges are rounded with a chain of spheres (`sphere_chain()`).
 
 ![Cross section](docs/cross_section.png)
@@ -30,6 +32,9 @@ Open [`trash_bag_box.scad`](trash_bag_box.scad) and use the Customizer panel. Th
 | `corner_radius` | `6` | Rounding of the box's corners. Bigger corners make the box longer, because the front panel has to fit between them. |
 | `hinge_snap` | `0.2` | How tight the lid's pins snap into the ears. Lower it if the lid is hard to snap in. |
 | `hinge_clearance` | `0.3` | Play around the hinge pins. |
+| `label_text` / `label_size` | `"Litter Robot Bags"` / `18` | The front panel's label. Leave the text empty for none. |
+| `label_depth` | `0.6` | How deep the label is inlaid. Use a multiple of your layer height. |
+| `cat_heads` / `cat_head_size` | on / `70` | The cat heads on the ends. |
 | `slide_clearance` / `snap_bump` | `0.25` / `0.6` | Wall plate fit and click (same as the round holder). |
 
 With the defaults the box is 251 mm long, 116 mm front to back (121 mm with the rail) and 117 mm tall with the lid. The wall plate is about 108 mm long. The exact size is printed in the OpenSCAD console.
@@ -38,7 +43,9 @@ With the defaults the box is 251 mm long, 116 mm front to back (121 mm with the 
 
 ![Print layout](docs/print_layout.png)
 
-* **Bed:** the box and lid are 251 mm long and the front panel 240 mm, so they need a 256 mm bed (e.g. Bambu Lab X1C/P1S) and each needs its own plate. The default `print_layout` STL holds all four parts; in Bambu Studio use **Split to objects** and spread them over plates. Or export one part at a time with `part = "box"`, `"front_panel"`, `"lid"` or `"wall_plate"`.
+* **Font:** the label uses Liberation Sans Bold (`fonts-liberation` on Linux; on macOS/Windows install it or set `label_font` to a font you have).
+* **Bed:** the box and lid are 251 mm long and the front panel 240 mm, so they need a 256 mm bed (e.g. Bambu Lab X1C/P1S) and each needs its own plate. The default `print_layout` STL holds all four parts; in Bambu Studio use **Split to objects** and spread them over plates. Or export one part at a time with `part = "box"`, `"front_panel"`, `"front_panel_label"`, `"lid"` or `"wall_plate"`.
+* **Two colours (Bambu Studio):** export `front_panel` and `front_panel_label` as two STLs. Import both at once and answer **Yes** when asked to load them as a single object with multiple parts (or right-click the panel, **Add part > Load...**, and pick the label STL). The label drops into its pocket. Set the panel's filament to black and the label part's to white. The text looks mirrored from above in the slicer because it is on the bed side; it reads correctly on the front of the box.
 * **Orientation:** box upright (floor down), front panel flat (front face down), lid upside down (top down), wall plate on its back. No supports.
 * **Assembly:** open the lid, slide the front panel down into the front of the box (slot side out), drop the roll in, feed the first bag out through the slot, and close the lid.
 * **Material:** PLA or PETG. **Walls:** 3. **Infill:** 10–15%. **Layer height:** 0.2 mm.

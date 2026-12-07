@@ -13,5 +13,5 @@ fi
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq openscad xvfb >/dev/null
+apt-get install -y -qq openscad xvfb fonts-liberation >/dev/null
 openscad --version
