@@ -1,0 +1,5 @@
+box
+front_panel
+front_panel_label
+lid
+wall_plate
