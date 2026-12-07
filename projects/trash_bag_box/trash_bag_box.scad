@@ -93,6 +93,31 @@ panel_overlap = 5; // [3:0.5:10]
 // bottom of the panel in place (mm)
 front_lip_height = 8; // [3:1:30]
 
+/* [Label] */
+// Text on the front panel, above the slot. Leave empty for no label.
+label_text = "Litter Robot Bags";
+
+// Font for the label, by name as OpenSCAD lists it (Help > Font List)
+label_font = "Liberation Sans:style=Bold";
+
+// Height of the label's capital letters, roughly (mm)
+label_size = 18; // [6:1:30]
+
+// How deep the label is inlaid into the front of the panel (mm). Use a
+// multiple of your layer height: 0.6 is 3 layers at 0.2 mm.
+label_depth = 0.6; // [0.2:0.2:1.2]
+
+/* [Cat Heads] */
+// Debossed cat heads on both ends of the box
+cat_heads = true;
+
+// Width of each cat head (mm). It's about this tall too, with its ears.
+cat_head_size = 70; // [30:5:90]
+
+// How deep the cat heads are pressed into the end walls (mm). Their
+// edges are rounded over by this much too.
+cat_head_depth = 0.8; // [0.4:0.2:1]
+
 /* [Lid] */
 // Thickness of the lid (mm). The hinge pins are this thick too.
 lid_thickness = 3; // [2.5:0.5:6]
@@ -179,8 +204,10 @@ snap_bump_height = 8; // [4:1:30]
 //   see-through roll (the roll shows in preview only)
 // - "open": the same with the lid swung open by open_angle
 // - "box", "front_panel", "lid", "wall_plate": one part, as printed
+// - "front_panel_label": just the label's letters, in the same place as
+//   "front_panel" so the two STLs line up for a two-colour print
 // - "cross_section": the assembled box cut in half across its length
-part = "print_layout"; // [print_layout, assembled, open, box, front_panel, lid, wall_plate, cross_section]
+part = "print_layout"; // [print_layout, assembled, open, box, front_panel, front_panel_label, lid, wall_plate, cross_section]
 
 // Rendering resolution (number of fragments for circles)
 $fn = 64; // [24:8:180]
@@ -248,6 +275,15 @@ rib_thickness = 2;
 // The panel's slot edges are rounded with beads, like the wall's.
 panel_bead_diameter = panel_thickness / cos(180 / max(12, round($fn / 4)));
 
+// The label is centred between the top of the slot and the rim.
+slot_top_z = slot_center_z + slot_height / 2;
+label_center_z = (slot_top_z + box_height) / 2;
+
+// Cat heads: centred on each end wall. The head's 2D shape (see
+// cat_head_2d()) runs from about -0.43 to +0.62 of its width, so this
+// centres it vertically.
+cat_head_center_z = box_height / 2 - 0.1 * cat_head_size;
+
 // The slot edge beads are tiny (one wall thick), so they use fewer
 // fragments than $fn: it keeps the render fast with no visible change.
 bead_fn = max(12, round($fn / 4));
@@ -313,6 +349,14 @@ assert(slot_center_z - slot_height / 2 > t + front_lip_height + slot_corner_radi
        "The slot is below the bottom of the front opening: raise slot_position or lower front_lip_height");
 assert(slot_center_z + slot_height / 2 < box_height - lid_lip_height - slot_corner_radius,
        "The slot is too high: it would be behind the lid's lip. Lower slot_position");
+assert(label_depth <= panel_thickness - 1, "label_depth is too deep for panel_thickness");
+assert(label_text == "" || 2 * label_size < box_height - slot_top_z,
+       "label_size is too big for the space above the slot");
+assert(!cat_heads || cat_head_depth <= t - 1, "cat_head_depth must leave at least 1 mm of end wall");
+assert(!cat_heads || cat_head_size <= outer_size.y - 2 * corner_radius - 6,
+       "cat_head_size is too wide for the end of the box");
+assert(!cat_heads || cat_head_center_z + 0.62 * cat_head_size < box_height - 2 * t,
+       "cat_head_size is too tall for the end of the box");
 assert(mount_standoff >= groove_depth + 0.5,
        "mount_standoff is too small for the plate's groove: raise it or lower plate_thickness");
 assert(plate_width + 2 * slide_clearance <= mount_width - 4 * mount_edge_radius,
@@ -355,6 +399,8 @@ if (part == "print_layout") {
     box();
 } else if (part == "front_panel") {
     panel_for_print();
+} else if (part == "front_panel_label") {
+    on_panel_for_print() label();
 } else if (part == "lid") {
     lid_for_print();
 } else if (part == "wall_plate") {
@@ -399,6 +445,7 @@ module box() {
         }
         front_opening_cutter();
         for (side = [-1, 1]) hinge_slot(side);
+        if (cat_heads) for (side = [-1, 1]) cat_head_cutter(side);
     }
     // Added after the opening is cut, so they round over its raw edges.
     front_opening_beads();
@@ -496,6 +543,9 @@ module front_panel() {
         translate([0, panel_back_y + eps, 0]) rotate([90, 0, 0])
             linear_extrude(panel_thickness + 2 * eps)
                 polygon([for (p = panel_slot_path()) [p.x, p.z]]);
+        // The pocket the label fills: the label, poking out of the front
+        // face by eps so the cut is clean.
+        label(extra = eps);
     }
     // Round the slot's edges, trimmed to the panel's faces.
     intersection() {
@@ -535,11 +585,67 @@ function panel_slot_path() =
                     [c[0] + r * cos(a), panel_mid_y, slot_center_z + c[1] + r * sin(a)]])
     concat(loop, [loop[0]]);
 
+// The label's letters, as they sit in the panel: inlaid flush with its
+// front face, label_depth deep. `extra` makes them stick out of the face
+// that much, for cutting the pocket they fit in.
+module label(extra = 0) {
+    if (label_text != "")
+        // rotate([90, 0, 0]) stands the 2D text up facing -Y (readable
+        // from the front) and turns the extrusion towards -Y, so it runs
+        // from the pocket's floor out to the front face.
+        translate([0, panel_front_y + label_depth, label_center_z]) rotate([90, 0, 0])
+            linear_extrude(label_depth + extra)
+                text(label_text, size = label_size, font = label_font,
+                     halign = "center", valign = "center");
+}
+
 // The panel lying flat for printing: front face on the bed.
 module panel_for_print() {
+    on_panel_for_print() front_panel();
+}
+
+// Moves its children from the panel's place in the box to where the
+// panel lies for printing. Both the panel and its label use this, so their
+// STLs line up exactly in the slicer.
+module on_panel_for_print() {
     // rotate([90, 0, 0]) turns -Y (the front face) to face down; the
     // panel then runs from y = -panel_top_z to y = -panel_bottom_z.
-    translate([0, 0, -panel_front_y]) rotate([90, 0, 0]) front_panel();
+    translate([0, 0, -panel_front_y]) rotate([90, 0, 0]) children();
+}
+
+// A cat head pressed into one end wall (side = -1 or +1), with rounded
+// edges. A single cut would leave a sharp edge around the rim, so it's
+// built from nested slabs: the deeper the slab, the less it's grown with
+// offset(), following a quarter circle.
+module cat_head_cutter(side) {
+    steps = 4;
+    r = cat_head_depth;
+    // mirror() flips the -X end's copy, so both face outwards.
+    mirror([side < 0 ? 1 : 0, 0, 0])
+        for (i = [1 : steps]) {
+            d = r * i / steps;  // how deep this slab goes
+            grow = r - sqrt(r * r - (r - d) * (r - d));
+            // rotate([90, 0, 90]) stands the 2D shape up on the end wall
+            // (2D x along Y, 2D y up) and extrudes it along +X.
+            translate([outer_size.x / 2 - d, 0, cat_head_center_z]) rotate([90, 0, 90])
+                linear_extrude(d + eps)
+                    offset(r = grow) cat_head_2d(cat_head_size);
+        }
+}
+
+// A cat's head facing you, `width` wide, centred on its face: a round
+// face with two pointed ears, every corner rounded: a plain silhouette.
+module cat_head_2d(width) {
+    round_r = 0.04 * width;
+    // offset(r = +) then offset(r = -) rounds the inside corners (where
+    // the ears meet the face); the next pair rounds the outside corners
+    // (the ear tips).
+    offset(r = round_r) offset(r = -2 * round_r) offset(r = round_r)
+        scale(width) union() {
+            scale([1, 0.85]) circle(d = 1);
+            for (s = [-1, 1]) scale([s, 1])
+                polygon([[0.12, 0.38], [0.44, 0.62], [0.47, 0.05]]);
+        }
 }
 
 // One hinge ear, on top of the end wall at the back (side = -1 or +1).
