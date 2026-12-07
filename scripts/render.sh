@@ -7,6 +7,9 @@
 #   scripts/render.sh --check         # render every project to a temp dir (no files changed)
 #
 # Each project lives in projects/<name>/ and has a main file named <name>.scad.
+# A project made of several parts can also list part names (values of its
+# `part` parameter), one per line, in projects/<name>/parts.txt. Each is
+# exported too, as projects/<name>/stl/<name>_<part>.stl.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -16,7 +19,7 @@ projects=()
 for arg in "$@"; do
   case "$arg" in
     --check) check_only=true ;;
-    -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
     *) projects+=("$arg") ;;
   esac
 done
@@ -34,6 +37,22 @@ if $check_only; then
 fi
 
 failed=0
+
+# render <label> <dest> [openscad args...]: export one STL, report the result.
+render() {
+  local label="$1" dest="$2"
+  shift 2
+  # --hardwarnings turns warnings (e.g. unknown variables) into errors.
+  if openscad --hardwarnings -o "$dest" "$@" </dev/null 2>"$dest.log"; then
+    echo "✓ $label"
+  else
+    echo "✗ $label" >&2
+    cat "$dest.log" >&2
+    failed=1
+  fi
+  rm -f "$dest.log"
+}
+
 for name in "${projects[@]}"; do
   src="$repo_root/projects/$name/$name.scad"
   if [ ! -f "$src" ]; then
@@ -43,20 +62,20 @@ for name in "${projects[@]}"; do
   fi
 
   if $check_only; then
-    dest="$out_dir/$name.stl"
+    dest_dir="$out_dir"
   else
-    dest="$repo_root/projects/$name/$name.stl"
+    dest_dir="$repo_root/projects/$name"
   fi
+  render "$name" "$dest_dir/$name.stl" "$src"
 
-  # --hardwarnings turns warnings (e.g. unknown variables) into errors.
-  if openscad --hardwarnings -o "$dest" "$src" 2>"$dest.log"; then
-    echo "✓ $name"
-  else
-    echo "✗ $name" >&2
-    cat "$dest.log" >&2
-    failed=1
+  parts_file="$repo_root/projects/$name/parts.txt"
+  if [ -f "$parts_file" ]; then
+    mkdir -p "$dest_dir/stl"
+    while read -r part; do
+      [ -z "$part" ] && continue
+      render "$name ($part)" "$dest_dir/stl/${name}_$part.stl" -D "part=\"$part\"" "$src"
+    done <"$parts_file"
   fi
-  rm -f "$dest.log"
 done
 
 exit $failed

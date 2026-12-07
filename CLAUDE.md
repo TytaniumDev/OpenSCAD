@@ -34,6 +34,7 @@ OpenSCAD is installed in cloud sessions by `.claude/hooks/session-start.sh`.
 - Always run `scripts/render.sh --check` before committing. It uses `--hardwarnings`, so warnings fail the build.
 - Use `scripts/preview.sh <name> <out.png> -D 'part="assembled"'` and look at the image to check geometry. Note it renders with CGAL, so `%` (background) parts are not drawn.
 - After changing a model, re-export its STL with `scripts/render.sh <name>` and commit it, so the repo always has a print-ready file.
+- A model with several parts lists them in `projects/<name>/parts.txt` (one `part` value per line); `scripts/render.sh` then also exports `projects/<name>/stl/<name>_<part>.stl` for each, so every part has its own print-ready file.
 - If render images in `docs/` are out of date after a visible change, regenerate them with `scripts/preview.sh`.
 
 ## Workflow
