@@ -35,7 +35,7 @@ OpenSCAD is installed in cloud sessions by `.claude/hooks/session-start.sh`.
 - Use `scripts/preview.sh <name> <out.png> -D 'part="assembled"'` and look at the image to check geometry. Note it renders with CGAL, so `%` (background) parts are not drawn.
 - After changing a model, re-export its STL with `scripts/render.sh <name>` and commit it, so the repo always has a print-ready file.
 - A model with several parts lists them in `projects/<name>/parts.txt` (one `part` value per line); `scripts/render.sh` then also exports `projects/<name>/stl/<name>_<part>.stl` for each, so every part has its own print-ready file.
-- For a multi-colour print, export each colour as its own part (same coordinates) and list the combination in `projects/<name>/colors.txt` (`<output> <part>:<#RRGGBB> ...`); `scripts/render.sh` joins them into `stl/<name>_<output>.3mf` with `scripts/stl_to_3mf.py`, one object with coloured parts. OpenSCAD 2021.01 can't export colours itself.
+- For a multi-colour print, export each colour as its own part (same coordinates) and list the combination in `projects/<name>/colors.txt` (`<output> <part>:<#RRGGBB> / <part>:<#RRGGBB> <part>:<#RRGGBB> ...`, where `/` separates objects and parts listed together form one object); `scripts/render.sh` joins them into `stl/<name>_<output>.3mf` with `scripts/stl_to_3mf.py`. Prefer one `all_parts` 3MF with every part, so the whole model opens in a slicer as one file. OpenSCAD 2021.01 can't export colours itself.
 - If render images in `docs/` are out of date after a visible change, regenerate them with `scripts/preview.sh`.
 
 ## Workflow

@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
-"""Combine STLs into one multi-colour 3MF, as one object made of coloured parts.
+"""Combine STLs into one multi-colour 3MF, ready to open in a slicer.
 
-OpenSCAD 2021.01 can't export colours, so a multi-colour model is exported
-as one STL per colour (all in the same coordinates) and joined here. Slicers
-such as Bambu Studio and PrusaSlicer load the result as a single object with
-one part per STL, each part already set to its colour.
+OpenSCAD 2021.01 can't export colours, so a multi-colour part is exported
+as one STL per colour (all in the same coordinates) and joined here.
+
+The arguments after the output file are objects, separated by "/". Each
+object is one or more coloured STLs. An object with several STLs becomes
+one object made of coloured parts (e.g. a panel and its inlaid label), so
+slicers such as Bambu Studio and PrusaSlicer keep them together. The
+objects are laid out side by side along Y so they don't overlap.
 
 Usage:
-  scripts/stl_to_3mf.py <out.3mf> <part.stl>:<#RRGGBB> [<part.stl>:<#RRGGBB> ...]
+  scripts/stl_to_3mf.py <out.3mf> <a.stl>:<#RRGGBB> [<b.stl>:<#RRGGBB> ...] [/ <c.stl>:<#RRGGBB> ...]
 
-Example:
-  scripts/stl_to_3mf.py panel.3mf panel.stl:#1A1A1A label.stl:#FFFFFF
+Example (a box, and a black panel with a white label):
+  scripts/stl_to_3mf.py set.3mf box.stl:#1A1A1A / panel.stl:#1A1A1A label.stl:#FFFFFF
 
 Uses only the Python standard library.
 """
@@ -68,28 +72,60 @@ def mesh_xml(triangles):
     )
 
 
-def model_xml(parts):
-    """The 3MF model: one coloured mesh object per part, and one object that
-    groups them as components, so slicers treat them as one object."""
+def bounds(triangles):
+    """Minimum and maximum corner of the triangles' bounding box."""
+    points = [v for tri in triangles for v in tri]
+    return [min(p[i] for p in points) for i in range(3)], [max(p[i] for p in points) for i in range(3)]
+
+
+def model_xml(objects, gap=10):
+    """The 3MF model. `objects` is a list of objects, each a list of
+    (name, colour, triangles) parts. Every part is a mesh object with its
+    own colour; an object with several parts also gets a parent object that
+    groups them as components. Objects are placed in a row along Y, `gap`
+    apart, with each one's bottom on the bed (z = 0)."""
+    parts = [part for obj in objects for part in obj]
     materials = "\n".join(
         f"<base name={quoteattr(name)} displaycolor={quoteattr(color)}/>"
         for name, color, _ in parts
     )
-    objects = []
-    for i, (name, _, triangles) in enumerate(parts):
-        objects.append(
-            f'<object id="{i + 2}" type="model" name={quoteattr(name)} pid="1" pindex="{i}">'
-            + mesh_xml(triangles) + "</object>"
-        )
-    group_id = len(parts) + 2
-    components = "".join(f'<component objectid="{i + 2}"/>' for i in range(len(parts)))
-    objects.append(f'<object id="{group_id}" type="model"><components>{components}</components></object>')
+    xml = []
+    items = []
+    next_id = 2  # id 1 is the materials
+    part_index = 0
+    y = 0.0
+    for obj in objects:
+        part_ids = []
+        for name, _, triangles in obj:
+            xml.append(
+                f'<object id="{next_id}" type="model" name={quoteattr(name)} pid="1" pindex="{part_index}">'
+                + mesh_xml(triangles) + "</object>"
+            )
+            part_ids.append(next_id)
+            next_id += 1
+            part_index += 1
+        if len(part_ids) == 1:
+            item_id = part_ids[0]
+        else:
+            components = "".join(f'<component objectid="{i}"/>' for i in part_ids)
+            xml.append(
+                f'<object id="{next_id}" type="model" name={quoteattr(obj[0][0])}>'
+                f"<components>{components}</components></object>"
+            )
+            item_id = next_id
+            next_id += 1
+        lo, hi = bounds([tri for _, _, triangles in obj for tri in triangles])
+        # Centre the object on x = 0, put its front edge at y, and sit it
+        # on the bed. A 3MF transform is a 3x4 matrix: rotation, then move.
+        move = (-(lo[0] + hi[0]) / 2, y - lo[1], -lo[2])
+        items.append(f'<item objectid="{item_id}" transform="1 0 0 0 1 0 0 0 1 %g %g %g"/>' % move)
+        y += hi[1] - lo[1] + gap
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         f'<model unit="millimeter" xml:lang="en-US" xmlns="{CORE_NS}">\n'
         f'<resources>\n<basematerials id="1">\n{materials}\n</basematerials>\n'
-        + "\n".join(objects)
-        + f'\n</resources>\n<build><item objectid="{group_id}"/></build>\n</model>\n'
+        + "\n".join(xml)
+        + "\n</resources>\n<build>\n" + "\n".join(items) + "\n</build>\n</model>\n"
     )
 
 
@@ -112,18 +148,24 @@ def main(argv):
         print(__doc__.strip())
         return 0 if len(argv) > 1 and argv[1] in ("-h", "--help") else 2
     out = argv[1]
-    parts = []
+    objects = [[]]
     for arg in argv[2:]:
+        if arg == "/":
+            objects.append([])
+            continue
         path, sep, color = arg.rpartition(":")
         if not sep or not re.fullmatch(r"#[0-9A-Fa-f]{6}", color):
-            print(f"expected <file.stl>:<#RRGGBB>, got {arg!r}", file=sys.stderr)
+            print(f"expected <file.stl>:<#RRGGBB> or /, got {arg!r}", file=sys.stderr)
             return 2
         name = os.path.splitext(os.path.basename(path))[0]
-        parts.append((name, color.upper(), read_stl(path)))
+        objects[-1].append((name, color.upper(), read_stl(path)))
+    if not all(objects):
+        print("every object needs at least one STL", file=sys.stderr)
+        return 2
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("[Content_Types].xml", CONTENT_TYPES)
         z.writestr("_rels/.rels", RELS)
-        z.writestr("3D/3dmodel.model", model_xml(parts))
+        z.writestr("3D/3dmodel.model", model_xml(objects))
     return 0
 
 
