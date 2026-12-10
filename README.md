@@ -38,7 +38,7 @@ scripts/render.sh --check      # make sure everything renders, without writing f
 scripts/preview.sh bag_clip    # write a PNG preview to build/bag_clip.png
 ```
 
-Projects with several parts list them in `projects/<name>/parts.txt`, and `scripts/render.sh` also exports each one to `projects/<name>/stl/`.
+Projects with several parts list them in `projects/<name>/parts.txt`, and `scripts/render.sh` also exports each one to `projects/<name>/stl/`. Parts listed in `colors.txt` are also joined into one ready-coloured 3MF there, so the whole model opens in a slicer as a single file.
 
 Every pull request runs `scripts/render.sh --check` in GitHub Actions, so a model that fails to render can't be merged unnoticed.
 

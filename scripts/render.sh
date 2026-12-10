@@ -10,6 +10,11 @@
 # A project made of several parts can also list part names (values of its
 # `part` parameter), one per line, in projects/<name>/parts.txt. Each is
 # exported too, as projects/<name>/stl/<name>_<part>.stl.
+# To join parts into one coloured 3MF, add a line like this to
+# projects/<name>/colors.txt (parts must be in parts.txt):
+#   <output> <part>:<#RRGGBB> / <part>:<#RRGGBB> <part>:<#RRGGBB> ...
+# which writes projects/<name>/stl/<name>_<output>.3mf. "/" separates
+# objects; parts listed together form one object with coloured parts.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -19,7 +24,7 @@ projects=()
 for arg in "$@"; do
   case "$arg" in
     --check) check_only=true ;;
-    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
     *) projects+=("$arg") ;;
   esac
 done
@@ -75,6 +80,28 @@ for name in "${projects[@]}"; do
       [ -z "$part" ] && continue
       render "$name ($part)" "$dest_dir/stl/${name}_$part.stl" -D "part=\"$part\"" "$src"
     done <"$parts_file"
+  fi
+
+  colors_file="$repo_root/projects/$name/colors.txt"
+  if [ -f "$colors_file" ]; then
+    while read -r output specs; do
+      [ -z "$output" ] && continue
+      args=()
+      for spec in $specs; do
+        if [ "$spec" = "/" ]; then
+          args+=("/")  # starts the next object
+        else
+          args+=("$dest_dir/stl/${name}_${spec%%:*}.stl:${spec#*:}")
+        fi
+      done
+      dest="$dest_dir/stl/${name}_$output.3mf"
+      if python3 "$repo_root/scripts/stl_to_3mf.py" "$dest" "${args[@]}" </dev/null; then
+        echo "✓ $name ($output.3mf)"
+      else
+        echo "✗ $name ($output.3mf)" >&2
+        failed=1
+      fi
+    done <"$colors_file"
   fi
 done
 
