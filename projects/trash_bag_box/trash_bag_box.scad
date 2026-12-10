@@ -18,15 +18,17 @@
 // down into place behind the front wall. Ribs behind its ends keep it
 // there, and the lid's front lip holds its top edge when the lid is shut.
 //
-// It hangs on the same snap wall plate as the round trash bag holder (see
-// lib/snap_wall_plate.scad): screw the plate to the wall, then slide the
-// box down onto it until it clicks.
+// It hangs on a one-piece wall mount: a tray the box sits in, with the
+// same dovetail plate as the round trash bag holder (see
+// lib/snap_wall_plate.scad) standing up from its back. Screw the mount to
+// the wall, then slide the box down onto the plate until it sits in the
+// tray. The tray takes the box's weight, so its back wall doesn't flex.
 //
 // Four parts, all printed without supports:
 // - box: upright, floor on the bed
 // - front panel: flat, front face on the bed
 // - lid: upside down (top on the bed, lip and pins pointing up/out)
-// - wall plate: lying on its back
+// - wall mount: tray floor on the bed, plate standing up
 //
 // Every edge is rounded. The walls are one rounded 2D cross-section swept
 // around the box (rounded_rect_sweep() in lib/shapes.scad), and the edges
@@ -171,11 +173,10 @@ screw_hole_diameter = 4; // [2:0.1:8]
 // Screw head diameter, for the countersinks (mm)
 screw_head_diameter = 8; // [3:0.1:14]
 
-// Distance from the top of the plate, and from the top of its prongs, to
-// each screw hole (mm)
+// Distance from the top of the plate to its top screw hole (mm)
 screw_inset = 15; // [8:1:40]
 
-/* [Support Tray] */
+/* [Wall Mount Tray] */
 // Thickness of the tray's floor, which the box sits on (mm)
 tray_thickness = 4; // [3:0.5:8]
 
@@ -209,13 +210,13 @@ dovetail_angle = 25; // [10:1:45]
 // Raise it if the box is hard to slide on.
 slide_clearance = 0.25; // [0.1:0.05:0.6]
 
-// How far each snap bump sticks out (mm). Bigger = firmer click.
+// Size of the notches in the box's groove (mm). They were for the snap
+// bumps on the old separate wall plate; the mount's plate doesn't need
+// them, since the box sits in its tray. Keep this as it is, to match
+// boxes that are already printed.
 snap_bump = 0.6; // [0.3:0.1:1.2]
 
-// Length of the two springy prongs at the bottom of the plate (mm)
-snap_prong_length = 35; // [25:1:60]
-
-// Height of the snap bumps above the bottom of the plate (mm)
+// Height of those notches above the bottom of the box (mm)
 snap_bump_height = 8; // [4:1:30]
 
 /* [Display] */
@@ -226,12 +227,11 @@ snap_bump_height = 8; // [4:1:30]
 // - "assembled": the box with its lid closed, on its wall plate, with a
 //   see-through roll (the roll shows in preview only)
 // - "open": the same with the lid swung open by open_angle
-// - "box", "front_panel", "lid", "wall_plate", "support_tray": one part,
-//   as printed
+// - "box", "front_panel", "lid", "wall_mount": one part, as printed
 // - "front_panel_label": just the label's letters, in the same place as
 //   "front_panel" so the two STLs line up for a two-colour print
 // - "cross_section": the assembled box cut in half across its length
-part = "print_layout"; // [print_layout, assembled, open, box, front_panel, front_panel_label, lid, wall_plate, support_tray, cross_section]
+part = "print_layout"; // [print_layout, assembled, open, box, front_panel, front_panel_label, lid, wall_mount, cross_section]
 
 // Rendering resolution (number of fragments for circles)
 $fn = 64; // [24:8:180]
@@ -354,20 +354,18 @@ groove_depth = plate_thickness + slide_clearance;
 // Solid material left above the groove, which the plate's top rests on.
 groove_stop = 4;
 groove_top_z = rail_height - groove_stop;
-// The plate is as long as the groove, less a little clearance, so when
-// it's seated the plate's bottom lines up with the box's bottom.
+// The plate stands on the tray's floor (z = 0, where the box's bottom
+// sits) and is as long as the groove, less a little clearance.
 plate_length = groove_top_z - slide_clearance;
-plate_base_width = snap_plate_base_width(plate_width, plate_thickness, dovetail_angle);
-snap_slot_width = snap_plate_slot_width(snap_bump);
-// Plate screws go in the solid part above the prongs.
-plate_screw_zs = [snap_prong_length + screw_inset, plate_length - screw_inset];
+// Two screws up the plate, and one in each of the tray's flanges.
+plate_screw_zs = [plate_length / 2, plate_length - screw_inset];
 countersink_depth = (screw_head_diameter - screw_hole_diameter) / 2;
 
-// Support tray, in plate coordinates like the wall plate (y out from the
-// wall, z = 0 at the bottom of the box). Its floor runs under the whole
-// box, from the wall to just past the box's front. The flange stands in
-// the gap between the wall and the box's back (mount_standoff), leaving a
-// notch for the box's rail in the middle, and screws to the wall.
+// The mount's tray, in plate coordinates (y out from the wall, z = 0 at
+// the bottom of the box). Its floor runs under the whole box, from the
+// wall to just past the box's front. The flange stands in the gap between
+// the wall and the box's back (mount_standoff), leaving a notch for the
+// box's rail in the middle, where the plate stands.
 tray_box_back_y = mount_standoff;
 tray_box_front_y = mount_standoff + outer_size.y;
 tray_lip_thickness = 2.4;
@@ -385,7 +383,8 @@ tray_screw_xs = [-1, 1] * (tray_half_length - tray_screw_inset);
 
 echo(str("Trash bag box: ", outer_size.x, " x ", outer_size.y + mount_standoff, " mm (",
          outer_size.y, " mm without the rail), ", box_height + lid_thickness,
-         " mm tall with the lid; wall plate ", plate_length, " mm long"));
+         " mm tall with the lid; wall mount ", 2 * tray_half_length, " x ", tray_front_y,
+         " mm, ", plate_length, " mm tall"));
 
 assert(lid_thickness >= 2 * edge_radius + 0.4, "lid_thickness is too thin for edge_radius");
 assert(hinge_ear_thickness > t, "hinge_ear_thickness must be more than wall_thickness");
@@ -414,8 +413,6 @@ assert(mount_standoff >= groove_depth + 0.5,
        "mount_standoff is too small for the plate's groove: raise it or lower plate_thickness");
 assert(plate_width + 2 * slide_clearance <= mount_width - 4 * mount_edge_radius,
        "plate_width is too wide for mount_width");
-assert(plate_base_width - snap_slot_width >= 6,
-       "The snap prongs are too thin: widen plate_width or lower dovetail_angle");
 assert(countersink_depth < plate_thickness - 1, "The countersink is too deep for plate_thickness");
 assert(lid_back_reach >= lid_thickness / 2,
        "lid_back_clearance is too big: the lid's back would stop before the hinge");
@@ -434,9 +431,7 @@ assert(tray_screw_inset >= screw_head_diameter / 2 + 4,
 assert(screw_head_diameter > screw_hole_diameter,
        "screw_head_diameter must be bigger than screw_hole_diameter");
 assert(plate_screw_zs[0] + screw_head_diameter < plate_screw_zs[1],
-       "The box is too short for the plate's prongs and two screws: lower snap_prong_length or screw_inset");
-assert(snap_bump_height + snap_bump < snap_prong_length - snap_slot_width,
-       "snap_bump_height must be well below the top of the prongs");
+       "screw_inset is too big: the plate's two screws would overlap");
 
 
 // =========================================================================
@@ -449,11 +444,9 @@ if (part == "print_layout") {
     // of that.
     translate([0, -(outer_size.y + 10), 0]) lid_for_print();
     translate([0, -(1.5 * outer_size.y + 20), 0]) panel_for_print();
-    // Plate on its back, behind the box, running along X.
-    translate([0, mount_back_y + 10 + plate_width / 2, 0]) plate_for_print();
-    // Tray behind that, its front edge facing the box.
-    translate([0, mount_back_y + 20 + plate_width + tray_front_y, 0])
-        rotate([0, 0, 180]) tray_for_print();
+    // Wall mount behind the box, its front edge facing the box.
+    translate([0, mount_back_y + 10 + tray_front_y, 0])
+        rotate([0, 0, 180]) mount_for_print();
 } else if (part == "assembled") {
     assembled();
     // `%` makes this a see-through "background" part: shown in preview
@@ -463,8 +456,7 @@ if (part == "print_layout") {
 } else if (part == "open") {
     box();
     front_panel();
-    on_box_back() wall_plate();
-    on_box_back() support_tray();
+    on_box_back() wall_mount();
     swing_open(open_angle) translate([0, 0, box_height]) lid();
 } else if (part == "box") {
     box();
@@ -474,10 +466,8 @@ if (part == "print_layout") {
     on_panel_for_print() label();
 } else if (part == "lid") {
     lid_for_print();
-} else if (part == "wall_plate") {
-    plate_for_print();
-} else if (part == "support_tray") {
-    tray_for_print();
+} else if (part == "wall_mount") {
+    mount_for_print();
 } else if (part == "cross_section") {
     difference() {
         assembled();
@@ -491,13 +481,12 @@ if (part == "print_layout") {
 // COMPONENT MODULES
 // =========================================================================
 
-// The box with its lid on, hanging on its wall plate.
+// The box with its lid on, sitting in its wall mount.
 module assembled() {
     box();
     front_panel();
     translate([0, 0, box_height]) lid();
-    on_box_back() wall_plate();
-    on_box_back() support_tray();
+    on_box_back() wall_mount();
 }
 
 // Turns the lid (as it sits on the box) open by `angle` about the hinge.
@@ -852,47 +841,46 @@ module on_box_back() {
     translate([0, mount_back_y, 0]) rotate([0, 0, 180]) children();
 }
 
-// The snap wall plate with this model's settings, standing as it goes on
-// the wall (plate coordinates).
-module wall_plate() {
-    snap_plate(
-        length = plate_length,
-        width = plate_width,
-        thickness = plate_thickness,
-        dovetail_angle = dovetail_angle,
-        bump = snap_bump,
-        bump_height = snap_bump_height,
-        prong_length = snap_prong_length,
-        screw_zs = plate_screw_zs,
-        screw_hole_diameter = screw_hole_diameter,
-        screw_head_diameter = screw_head_diameter,
-        edge_radius = mount_edge_radius);
-}
-
-// The plate lying on its back for printing, running along X and centred.
-module plate_for_print() {
-    // rotate([90, 0, 0]) lies it on its back (running along -Y); the
-    // extra 90 degrees about Z turns it to run along X.
-    rotate([0, 0, 90]) translate([0, plate_length / 2, 0]) rotate([90, 0, 0]) wall_plate();
-}
-
-// The support tray, standing as it goes on the wall (plate coordinates,
-// like wall_plate()): a floor the box sits on, a lip along its front, and
-// a flange up the wall either side of the box's rail with a screw in
-// each. It takes the box's weight at the bottom, so the back wall doesn't
-// flex when a roll is pushed in.
-module support_tray() {
+// The one-piece wall mount, standing as it goes on the wall (plate
+// coordinates): a floor the box sits on, a lip along its front, a flange
+// up the wall either side of the box's rail, and the dovetail plate
+// standing up in the middle, which the box's groove slides down over.
+// The box's weight rests on the floor, so its back wall doesn't flex
+// when a roll is pushed in.
+module wall_mount() {
     difference() {
         union() {
             tray_floor();
             for (side = [-1, 1]) tray_flange(side);
             if (tray_lip_height > 0) tray_lip();
+            mount_plate();
         }
         for (x = tray_screw_xs)
             translate([x, 0, 0])
                 snap_screw_hole(tray_screw_z, tray_flange_thickness,
                                 screw_hole_diameter, screw_head_diameter);
     }
+}
+
+// The dovetail plate, with this model's settings. It starts at the
+// bottom of the floor, so it's solidly joined to it and its rounded
+// bottom end is buried. Without prongs (prong_length = 0) it's a plain
+// bar: prongs joined to the floor couldn't flex, and the floor holds the
+// box up anyway.
+module mount_plate() {
+    translate([0, 0, -tray_thickness])
+        snap_plate(
+            length = plate_length + tray_thickness,
+            width = plate_width,
+            thickness = plate_thickness,
+            dovetail_angle = dovetail_angle,
+            bump = snap_bump,
+            bump_height = snap_bump_height,
+            prong_length = 0,
+            screw_zs = plate_screw_zs + [1, 1] * tray_thickness,
+            screw_hole_diameter = screw_hole_diameter,
+            screw_head_diameter = screw_head_diameter,
+            edge_radius = mount_edge_radius);
 }
 
 // The floor: the hull() of four rounded pucks, like lid_front(). The
@@ -928,9 +916,10 @@ module tray_lip() {
                 tray_lip_thickness / 2 - 0.01);
 }
 
-// The tray as printed: floor on the bed, flange and lip pointing up.
-module tray_for_print() {
-    translate([0, 0, tray_thickness]) support_tray();
+// The mount as printed: floor on the bed, plate, flange and lip
+// pointing up.
+module mount_for_print() {
+    translate([0, 0, tray_thickness]) wall_mount();
 }
 
 // A round disc of radius r and height h, its top and bottom edges

@@ -14,7 +14,7 @@ Reusable OpenSCAD modules and functions used by more than one project.
 | File | What it has |
 | --- | --- |
 | `shapes.scad` | `rounded_box()`, `sphere_chain()` (round a cut edge with a bead of spheres), `rounded_rect_sweep()` (sweep a 2D wall profile around a rounded rectangle). |
-| `snap_wall_plate.scad` | `snap_plate()` (dovetail wall plate with snap prongs) and `snap_rail()` (the matching grooved rail), used by the trash bag holder and box. |
+| `snap_wall_plate.scad` | `snap_plate()` (dovetail wall plate with snap prongs, or a plain bar with `prong_length = 0`) and `snap_rail()` (the matching grooved rail), used by the trash bag holder and box. |
 
 ## Using it from a project
 

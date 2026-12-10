@@ -42,7 +42,9 @@ function snap_plate_bump_xy(width, thickness, dovetail_angle) =
 // z = 0). Rotate it with rotate([90, 0, 0]) to lie it on its back for
 // printing.
 //   length: plate length
-//   prong_length: length of the springy prongs at the bottom
+//   prong_length: length of the springy prongs at the bottom. 0 makes a
+//     plain bar with no prongs or bumps, for a plate that's joined to
+//     something at its bottom (so the prongs couldn't flex)
 //   screw_zs: heights of the screw holes (put them above the prongs)
 //   screw_hole_diameter, screw_head_diameter: screws; holes are
 //     countersunk on the front so the rail slides over the heads
@@ -59,12 +61,14 @@ module snap_plate(length, width, thickness, dovetail_angle, bump, bump_height,
             // Rounds the edges at the top and bottom ends.
             rounded_box([-width / 2, 0, 0], [width / 2, thickness, length], r);
         }
-        snap_prong_slot(snap_plate_slot_width(bump), prong_length, thickness);
+        if (prong_length > 0)
+            snap_prong_slot(snap_plate_slot_width(bump), prong_length, thickness);
         for (z = screw_zs)
             snap_screw_hole(z, thickness, screw_hole_diameter, screw_head_diameter);
     }
-    for (side = [-1, 1])
-        translate([side * bump_xy.x, bump_xy.y, bump_height]) sphere(r = bump);
+    if (prong_length > 0)
+        for (side = [-1, 1])
+            translate([side * bump_xy.x, bump_xy.y, bump_height]) sphere(r = bump);
 }
 
 // A rail to put on the back of a model: a rounded block with a dovetail
