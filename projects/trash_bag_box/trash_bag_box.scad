@@ -20,15 +20,18 @@
 //
 // It hangs on a one-piece wall mount: a tray the box sits in, with the
 // same dovetail plate as the round trash bag holder (see
-// lib/snap_wall_plate.scad) standing up from its back. Screw the mount to
-// the wall, then slide the box down onto the plate until it sits in the
-// tray. The tray takes the box's weight, so its back wall doesn't flex.
+// lib/snap_wall_plate.scad) standing up from its back. Under the tray,
+// gussets and a back plate brace it like a shelf bracket. Screw the mount
+// to the wall, then slide the box down onto the plate until it sits in
+// the tray. The tray takes the box's weight, so its back wall doesn't
+// flex.
 //
 // Four parts, all printed without supports:
 // - box: upright, floor on the bed
 // - front panel: flat, front face on the bed
 // - lid: upside down (top on the bed, lip and pins pointing up/out)
-// - wall mount: tray floor on the bed, plate standing up
+// - wall mount: on its back (the wall side on the bed), so the floor and
+//   gussets stand up and every layer runs the full width
 //
 // Every edge is rounded. The walls are one rounded 2D cross-section swept
 // around the box (rounded_rect_sweep() in lib/shapes.scad), and the edges
@@ -184,14 +187,25 @@ tray_thickness = 4; // [3:0.5:8]
 // screws go through it, so it needs to be taller than the screw heads.
 tray_flange_height = 30; // [16:1:60]
 
-// Height of the lip along the front of the tray (mm). 0 for none.
-tray_lip_height = 6; // [0:1:20]
+// Height of the lip along the front of the tray (mm). It leans out at
+// 45 degrees, so it prints without supports. 0 for none.
+tray_lip_height = 4; // [0:1:10]
+
+// How far the bracket under the tray reaches down the wall (mm). Deeper
+// is stronger: its bottom pushes on the wall while the screws above hold.
+bracket_depth = 50; // [25:5:100]
+
+// Number of gussets under the tray, spread along it
+gusset_count = 4; // [2:1:8]
+
+// Thickness of each gusset (mm)
+gusset_thickness = 5; // [3:0.5:10]
 
 // Gap between the tray and the box: in front of the box (the lip) and
 // either side of the box's rail (the flange) (mm)
 tray_clearance = 0.5; // [0.2:0.1:2]
 
-// Distance from each end of the tray to its screw holes (mm)
+// Distance from each end of the tray to its upper screw holes (mm)
 tray_screw_inset = 30; // [15:1:80]
 
 /* [Snap Plate] */
@@ -370,7 +384,9 @@ tray_box_back_y = mount_standoff;
 tray_box_front_y = mount_standoff + outer_size.y;
 tray_lip_thickness = 2.4;
 tray_lip_y = tray_box_front_y + tray_clearance;
-tray_front_y = tray_lip_y + tray_lip_thickness;
+// The lip leans out at 45 degrees, so its top is tray_lip_height further
+// out than its foot.
+tray_front_y = tray_lip_y + tray_lip_height + tray_lip_thickness;
 // The floor is as long as the box, with the same rounded front corners.
 tray_half_length = outer_size.x / 2;
 // The straight part of the box's front, where the lip runs.
@@ -381,10 +397,26 @@ tray_notch_half = mount_width / 2 + tray_clearance;
 tray_screw_z = tray_flange_height / 2;
 tray_screw_xs = [-1, 1] * (tray_half_length - tray_screw_inset);
 
+// The bracket under the tray: a back plate down the wall, and gussets
+// (triangular ribs) from its bottom out to near the front of the floor.
+// The gussets carry the floor's load down to the bottom of the back
+// plate, which pushes against the wall, while the screws higher up hold
+// the top in. That's how a shelf bracket works.
+bracket_back_thickness = 5;
+// Gussets: evenly spread, the outer ones 10 mm in from the ends, each
+// reaching out to just behind the lip.
+gusset_x_max = tray_half_length - gusset_thickness / 2 - 10;
+gusset_xs = [for (i = [0 : gusset_count - 1])
+                 -gusset_x_max + 2 * gusset_x_max * i / (gusset_count - 1)];
+gusset_reach = tray_lip_y - 5;
+// Screws in the back plate go between the gussets, near its bottom.
+bracket_screw_xs = [for (i = [0 : gusset_count - 2]) (gusset_xs[i] + gusset_xs[i + 1]) / 2];
+bracket_screw_z = -bracket_depth + screw_head_diameter / 2 + 5;
+
 echo(str("Trash bag box: ", outer_size.x, " x ", outer_size.y + mount_standoff, " mm (",
          outer_size.y, " mm without the rail), ", box_height + lid_thickness,
          " mm tall with the lid; wall mount ", 2 * tray_half_length, " x ", tray_front_y,
-         " mm, ", plate_length, " mm tall"));
+         " mm, ", plate_length + bracket_depth, " mm tall"));
 
 assert(lid_thickness >= 2 * edge_radius + 0.4, "lid_thickness is too thin for edge_radius");
 assert(hinge_ear_thickness > t, "hinge_ear_thickness must be more than wall_thickness");
@@ -426,6 +458,10 @@ assert(tray_flange_height >= screw_head_diameter + 4,
        "tray_flange_height is too short for the screw heads");
 assert(tray_screw_xs[1] - screw_head_diameter / 2 > tray_notch_half + 4,
        "tray_screw_inset is too big: the screws would be in the rail's notch");
+assert(bracket_depth >= tray_thickness + screw_head_diameter + 10,
+       "bracket_depth is too short for the back plate's screws");
+assert(gusset_xs[1] - gusset_xs[0] >= gusset_thickness + screw_head_diameter + 4,
+       "Too many gussets: there's no room for the screws between them");
 assert(tray_screw_inset >= screw_head_diameter / 2 + 4,
        "tray_screw_inset is too small: the screws would be too close to the ends");
 assert(screw_head_diameter > screw_hole_diameter,
@@ -444,9 +480,8 @@ if (part == "print_layout") {
     // of that.
     translate([0, -(outer_size.y + 10), 0]) lid_for_print();
     translate([0, -(1.5 * outer_size.y + 20), 0]) panel_for_print();
-    // Wall mount behind the box, its front edge facing the box.
-    translate([0, mount_back_y + 10 + tray_front_y, 0])
-        rotate([0, 0, 180]) mount_for_print();
+    // Wall mount on its back, behind the box.
+    translate([0, mount_back_y + 10 + plate_length, 0]) mount_for_print();
 } else if (part == "assembled") {
     assembled();
     // `%` makes this a see-through "background" part: shown in preview
@@ -843,10 +878,10 @@ module on_box_back() {
 
 // The one-piece wall mount, standing as it goes on the wall (plate
 // coordinates): a floor the box sits on, a lip along its front, a flange
-// up the wall either side of the box's rail, and the dovetail plate
-// standing up in the middle, which the box's groove slides down over.
-// The box's weight rests on the floor, so its back wall doesn't flex
-// when a roll is pushed in.
+// up the wall either side of the box's rail, the dovetail plate standing
+// up in the middle, which the box's groove slides down over, and the
+// bracket underneath. The box's weight rests on the floor, so its back
+// wall doesn't flex when a roll is pushed in.
 module wall_mount() {
     difference() {
         union() {
@@ -854,12 +889,39 @@ module wall_mount() {
             for (side = [-1, 1]) tray_flange(side);
             if (tray_lip_height > 0) tray_lip();
             mount_plate();
+            bracket_back();
+            for (x = gusset_xs) bracket_gusset(x);
         }
         for (x = tray_screw_xs)
             translate([x, 0, 0])
                 snap_screw_hole(tray_screw_z, tray_flange_thickness,
                                 screw_hole_diameter, screw_head_diameter);
+        for (x = bracket_screw_xs)
+            translate([x, 0, 0])
+                snap_screw_hole(bracket_screw_z, bracket_back_thickness,
+                                screw_hole_diameter, screw_head_diameter);
     }
+}
+
+// The bracket's back plate, down the wall under the floor. Its top is
+// buried in the floor so only its outer edges show, all rounded.
+module bracket_back() {
+    rounded_box([-tray_half_length, 0, -bracket_depth],
+                [tray_half_length, bracket_back_thickness, -tray_thickness / 2],
+                mount_edge_radius);
+}
+
+// One gusset at x: the hull() of three spheres, one at each corner of
+// the triangle (bottom of the back plate, and under the floor at the
+// wall and out at the front), so every edge is a full round. The two top
+// spheres sit inside the floor, joining the gusset to it.
+module bracket_gusset(x) {
+    r = gusset_thickness / 2;
+    hull()
+        for (yz = [[r, -bracket_depth + r],
+                   [r, -tray_thickness / 2],
+                   [gusset_reach, -tray_thickness / 2]])
+            translate([x, yz[0], yz[1]]) sphere(r = r);
 }
 
 // The dovetail plate, with this model's settings. It starts at the
@@ -909,17 +971,24 @@ module tray_flange(side) {
                     mount_edge_radius);
 }
 
-// The lip along the front, with a fully rounded top.
+// The lip along the front: the hull() of four spheres, two buried in the
+// floor and two at its top, set out by its height so it leans out at 45
+// degrees. Printed on the mount's back, that lean is what lets it print
+// without supports.
 module tray_lip() {
-    rounded_box([-tray_lip_half, tray_lip_y, -tray_thickness],
-                [tray_lip_half, tray_front_y, tray_lip_height],
-                tray_lip_thickness / 2 - 0.01);
+    r = tray_lip_thickness / 2;
+    hull()
+        for (x = [-1, 1], yz = [[tray_lip_y + r, -r],
+                                [tray_lip_y + tray_lip_height + r, tray_lip_height - r]])
+            translate([x * (tray_lip_half - r), yz[0], yz[1]]) sphere(r = r);
 }
 
-// The mount as printed: floor on the bed, plate, flange and lip
-// pointing up.
+// The mount as printed: on its back, the wall side on the bed. rotate()
+// by 90 degrees about X turns "out from the wall" (+Y) into "up" (+Z);
+// the plate then runs along -Y, from y = -plate_length to y =
+// bracket_depth.
 module mount_for_print() {
-    translate([0, 0, tray_thickness]) wall_mount();
+    rotate([90, 0, 0]) wall_mount();
 }
 
 // A round disc of radius r and height h, its top and bottom edges
