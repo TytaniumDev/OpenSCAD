@@ -1,1 +1,1 @@
-all_parts box:#1A1A1A / front_panel:#1A1A1A front_panel_label:#FFFFFF / lid:#1A1A1A / wall_plate:#1A1A1A / support_tray:#1A1A1A
+all_parts box:#1A1A1A / front_panel:#1A1A1A front_panel_label:#FFFFFF / lid:#1A1A1A / wall_mount:#1A1A1A
