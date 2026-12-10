@@ -129,6 +129,11 @@ lid_lip_height = 6; // [2:1:20]
 // Gap between the lid's lip and the front panel (mm)
 lid_clearance = 0.3; // [0.1:0.05:1]
 
+// Gap between the lid's back edge and the inside of the back wall (mm).
+// The back edge reaches past the hinge so the closed lid covers the
+// whole top; this is what's left showing.
+lid_back_clearance = 0.5; // [0.3:0.1:2]
+
 /* [Hinge] */
 // Thickness of each hinge ear, from the outside of the end wall inwards (mm)
 hinge_ear_thickness = 4; // [3:0.5:8]
@@ -170,6 +175,24 @@ screw_head_diameter = 8; // [3:0.1:14]
 // each screw hole (mm)
 screw_inset = 15; // [8:1:40]
 
+/* [Support Tray] */
+// Thickness of the tray's floor, which the box sits on (mm)
+tray_thickness = 4; // [3:0.5:8]
+
+// How far the tray's back flange reaches up behind the box (mm). Its
+// screws go through it, so it needs to be taller than the screw heads.
+tray_flange_height = 30; // [16:1:60]
+
+// Height of the lip along the front of the tray (mm). 0 for none.
+tray_lip_height = 6; // [0:1:20]
+
+// Gap between the tray and the box: in front of the box (the lip) and
+// either side of the box's rail (the flange) (mm)
+tray_clearance = 0.5; // [0.2:0.1:2]
+
+// Distance from each end of the tray to its screw holes (mm)
+tray_screw_inset = 30; // [15:1:80]
+
 /* [Snap Plate] */
 // Width of the wall plate at its front face (mm). It is narrower at the
 // wall: that dovetail shape is what holds the box on.
@@ -203,11 +226,12 @@ snap_bump_height = 8; // [4:1:30]
 // - "assembled": the box with its lid closed, on its wall plate, with a
 //   see-through roll (the roll shows in preview only)
 // - "open": the same with the lid swung open by open_angle
-// - "box", "front_panel", "lid", "wall_plate": one part, as printed
+// - "box", "front_panel", "lid", "wall_plate", "support_tray": one part,
+//   as printed
 // - "front_panel_label": just the label's letters, in the same place as
 //   "front_panel" so the two STLs line up for a two-colour print
 // - "cross_section": the assembled box cut in half across its length
-part = "print_layout"; // [print_layout, assembled, open, box, front_panel, front_panel_label, lid, wall_plate, cross_section]
+part = "print_layout"; // [print_layout, assembled, open, box, front_panel, front_panel_label, lid, wall_plate, support_tray, cross_section]
 
 // Rendering resolution (number of fragments for circles)
 $fn = 64; // [24:8:180]
@@ -307,6 +331,15 @@ hinge_hole_diameter = hinge_pin_diameter + 2 * hinge_clearance;
 ear_top_z = hinge_z + hinge_hole_diameter / 2 + 2;
 // Between the ears, the back of the lid is narrower.
 lid_back_half_width = outer_size.x / 2 - hinge_ear_thickness - hinge_gap;
+// The back of the lid reaches past the hinge axis, almost to the back
+// wall, so there's no gap there when it's shut. When the lid opens,
+// that strip swings down into the box. Its edge is a full round centred
+// at the axis's height, so its farthest point from the axis is the back
+// edge itself: lid_back_reach is the radius it sweeps.
+lid_back_y = outer_size.y / 2 - t - lid_back_clearance;
+lid_back_reach = lid_back_y - hinge_y;
+// Closest the back wall's half-round rim comes to the hinge axis.
+rim_distance_from_hinge = norm([outer_size.y / 2 - t / 2 - hinge_y, hinge_z - rim_center_z]) - t / 2;
 // The full-width front part of the lid stops this far in front of the
 // axis, so its corners swing clear of the ears.
 lid_notch_y = hinge_y - (norm([hinge_ear_length / 2, ear_top_z - hinge_z]) + hinge_gap);
@@ -329,6 +362,26 @@ snap_slot_width = snap_plate_slot_width(snap_bump);
 // Plate screws go in the solid part above the prongs.
 plate_screw_zs = [snap_prong_length + screw_inset, plate_length - screw_inset];
 countersink_depth = (screw_head_diameter - screw_hole_diameter) / 2;
+
+// Support tray, in plate coordinates like the wall plate (y out from the
+// wall, z = 0 at the bottom of the box). Its floor runs under the whole
+// box, from the wall to just past the box's front. The flange stands in
+// the gap between the wall and the box's back (mount_standoff), leaving a
+// notch for the box's rail in the middle, and screws to the wall.
+tray_box_back_y = mount_standoff;
+tray_box_front_y = mount_standoff + outer_size.y;
+tray_lip_thickness = 2.4;
+tray_lip_y = tray_box_front_y + tray_clearance;
+tray_front_y = tray_lip_y + tray_lip_thickness;
+// The floor is as long as the box, with the same rounded front corners.
+tray_half_length = outer_size.x / 2;
+// The straight part of the box's front, where the lip runs.
+tray_lip_half = outer_size.x / 2 - corner_radius;
+// Leave at least 1 mm between the flange and the box's back.
+tray_flange_thickness = mount_standoff - 1;
+tray_notch_half = mount_width / 2 + tray_clearance;
+tray_screw_z = tray_flange_height / 2;
+tray_screw_xs = [-1, 1] * (tray_half_length - tray_screw_inset);
 
 echo(str("Trash bag box: ", outer_size.x, " x ", outer_size.y + mount_standoff, " mm (",
          outer_size.y, " mm without the rail), ", box_height + lid_thickness,
@@ -364,6 +417,20 @@ assert(plate_width + 2 * slide_clearance <= mount_width - 4 * mount_edge_radius,
 assert(plate_base_width - snap_slot_width >= 6,
        "The snap prongs are too thin: widen plate_width or lower dovetail_angle");
 assert(countersink_depth < plate_thickness - 1, "The countersink is too deep for plate_thickness");
+assert(lid_back_reach >= lid_thickness / 2,
+       "lid_back_clearance is too big: the lid's back would stop before the hinge");
+assert(lid_back_reach <= rim_distance_from_hinge - 0.5,
+       "The lid's back edge would hit the back wall's rim as it opens: raise lid_back_clearance");
+assert(tray_thickness > 2 * mount_edge_radius,
+       "tray_thickness must be more than twice mount_edge_radius");
+assert(countersink_depth < tray_flange_thickness - 1,
+       "The countersink is too deep for the tray's flange: raise mount_standoff");
+assert(tray_flange_height >= screw_head_diameter + 4,
+       "tray_flange_height is too short for the screw heads");
+assert(tray_screw_xs[1] - screw_head_diameter / 2 > tray_notch_half + 4,
+       "tray_screw_inset is too big: the screws would be in the rail's notch");
+assert(tray_screw_inset >= screw_head_diameter / 2 + 4,
+       "tray_screw_inset is too small: the screws would be too close to the ends");
 assert(screw_head_diameter > screw_hole_diameter,
        "screw_head_diameter must be bigger than screw_hole_diameter");
 assert(plate_screw_zs[0] + screw_head_diameter < plate_screw_zs[1],
@@ -384,6 +451,9 @@ if (part == "print_layout") {
     translate([0, -(1.5 * outer_size.y + 20), 0]) panel_for_print();
     // Plate on its back, behind the box, running along X.
     translate([0, mount_back_y + 10 + plate_width / 2, 0]) plate_for_print();
+    // Tray behind that, its front edge facing the box.
+    translate([0, mount_back_y + 20 + plate_width + tray_front_y, 0])
+        rotate([0, 0, 180]) tray_for_print();
 } else if (part == "assembled") {
     assembled();
     // `%` makes this a see-through "background" part: shown in preview
@@ -394,6 +464,7 @@ if (part == "print_layout") {
     box();
     front_panel();
     on_box_back() wall_plate();
+    on_box_back() support_tray();
     swing_open(open_angle) translate([0, 0, box_height]) lid();
 } else if (part == "box") {
     box();
@@ -405,6 +476,8 @@ if (part == "print_layout") {
     lid_for_print();
 } else if (part == "wall_plate") {
     plate_for_print();
+} else if (part == "support_tray") {
+    tray_for_print();
 } else if (part == "cross_section") {
     difference() {
         assembled();
@@ -424,6 +497,7 @@ module assembled() {
     front_panel();
     translate([0, 0, box_height]) lid();
     on_box_back() wall_plate();
+    on_box_back() support_tray();
 }
 
 // Turns the lid (as it sits on the box) open by `angle` about the hinge.
@@ -715,18 +789,17 @@ module lid_front() {
 // A round disc of radius r and the lid's thickness, its top and bottom
 // edges rounded by edge_radius.
 module lid_puck(r) {
-    rotate_extrude()
-        offset(r = edge_radius) offset(delta = -edge_radius)
-            square([r, lid_thickness]);
+    rounded_puck(r, lid_thickness, edge_radius);
 }
 
 // The narrow back of the lid: the hull() of four spheres, each as thick
-// as the lid, so all its edges are a full round. The back pair sits on
-// the hinge axis.
+// as the lid, so all its edges are a full round. The back pair sits at
+// the hinge axis's height, so the back edge reaches lid_back_y and its
+// round turns about the axis without catching on the back wall.
 module lid_back() {
     r = lid_thickness / 2;
     hull()
-        for (x = [-1, 1], y = [lid_notch_y - lid_thickness, hinge_y])
+        for (x = [-1, 1], y = [lid_notch_y - lid_thickness, lid_back_y - r])
             translate([x * (lid_back_half_width - r), y, r]) sphere(r = r);
 }
 
@@ -801,4 +874,70 @@ module plate_for_print() {
     // rotate([90, 0, 0]) lies it on its back (running along -Y); the
     // extra 90 degrees about Z turns it to run along X.
     rotate([0, 0, 90]) translate([0, plate_length / 2, 0]) rotate([90, 0, 0]) wall_plate();
+}
+
+// The support tray, standing as it goes on the wall (plate coordinates,
+// like wall_plate()): a floor the box sits on, a lip along its front, and
+// a flange up the wall either side of the box's rail with a screw in
+// each. It takes the box's weight at the bottom, so the back wall doesn't
+// flex when a roll is pushed in.
+module support_tray() {
+    difference() {
+        union() {
+            tray_floor();
+            for (side = [-1, 1]) tray_flange(side);
+            if (tray_lip_height > 0) tray_lip();
+        }
+        for (x = tray_screw_xs)
+            translate([x, 0, 0])
+                snap_screw_hole(tray_screw_z, tray_flange_thickness,
+                                screw_hole_diameter, screw_head_diameter);
+    }
+}
+
+// The floor: the hull() of four rounded pucks, like lid_front(). The
+// front corners follow the box's; the back ones (against the wall) are
+// just big enough to round over (a puck must be wider than twice its
+// edge radius, or offset() shrinks it to nothing).
+module tray_floor() {
+    back_r = tray_thickness;
+    hull()
+        for (x = [-1, 1]) {
+            translate([x * (tray_half_length - corner_radius), tray_front_y - corner_radius,
+                       -tray_thickness])
+                rounded_puck(corner_radius, tray_thickness, mount_edge_radius);
+            translate([x * (tray_half_length - back_r), back_r, -tray_thickness])
+                rounded_puck(back_r, tray_thickness, mount_edge_radius);
+        }
+}
+
+// One half of the flange (side = -1 or +1), from the rail's notch out to
+// the end of the tray. It starts at the bottom of the floor so its
+// rounded bottom edges are buried in it.
+module tray_flange(side) {
+    mirror([side < 0 ? 1 : 0, 0, 0])
+        rounded_box([tray_notch_half, 0, -tray_thickness],
+                    [tray_half_length, tray_flange_thickness, tray_flange_height],
+                    mount_edge_radius);
+}
+
+// The lip along the front, with a fully rounded top.
+module tray_lip() {
+    rounded_box([-tray_lip_half, tray_lip_y, -tray_thickness],
+                [tray_lip_half, tray_front_y, tray_lip_height],
+                tray_lip_thickness / 2 - 0.01);
+}
+
+// The tray as printed: floor on the bed, flange and lip pointing up.
+module tray_for_print() {
+    translate([0, 0, tray_thickness]) support_tray();
+}
+
+// A round disc of radius r and height h, its top and bottom edges
+// rounded by edge_r. rotate_extrude() spins the 2D profile (a rectangle
+// with its outer corners rounded by the offset() trick) about Z.
+module rounded_puck(r, h, edge_r) {
+    rotate_extrude()
+        offset(r = edge_r) offset(delta = -edge_r)
+            square([r, h]);
 }
